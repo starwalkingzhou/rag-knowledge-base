@@ -17,11 +17,20 @@ from app.db.models import DocumentChunk, DocumentStatus, IngestionTaskType
 from app.db.repositories.chunk_repo import DocumentChunkRepository
 from app.db.repositories.document_repo import DocumentRepository
 from app.db.repositories.ingestion_task_repo import IngestionTaskRepository
-from app.db.session import AsyncSessionLocal
+from app.db.session import AsyncSessionLocal, engine
 from app.ingestion import embedder, parser, splitter
 from app.storage.file_service import get_file_service
 
 logger = get_logger(__name__)
+
+
+async def _dispose_engine() -> None:
+    """释放连接池，避免跨 asyncio.run() 复用已绑定旧 loop 的连接。
+
+    Celery worker 每个任务都会 asyncio.run 新建事件循环；SQLAlchemy async
+    engine 若带着上一次 loop 里的连接，Windows/asyncpg 会在 ping/write 时炸。
+    """
+    await engine.dispose()
 
 
 async def _set_status(
@@ -308,11 +317,25 @@ async def _run_full_rebuild(
 
 
 def run_ingest_sync(document_id: UUID, task_id: UUID) -> None:
-    asyncio.run(_run_ingest(document_id, task_id))
+    async def _runner() -> None:
+        try:
+            await _run_ingest(document_id, task_id)
+        finally:
+            # 必须在同一 loop 内 dispose：loop 关闭后再另起 asyncio.run 关连接，
+            # Windows/asyncpg 仍可能报 Event loop is closed。
+            await _dispose_engine()
+
+    asyncio.run(_runner())
 
 
 def run_reindex_sync(document_id: UUID, task_id: UUID) -> None:
-    asyncio.run(_run_reindex(document_id, task_id))
+    async def _runner() -> None:
+        try:
+            await _run_reindex(document_id, task_id)
+        finally:
+            await _dispose_engine()
+
+    asyncio.run(_runner())
 
 
 async def ingest_document(document_id: UUID) -> None:
