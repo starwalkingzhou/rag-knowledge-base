@@ -1,4 +1,4 @@
-"""非流式答案合成：LlamaIndex ResponseSynthesizer + DashScope 兼容 LLM。
+"""非流式答案合成：LlamaIndex ResponseSynthesizer + 官方 DashScope LLM。
 
 仅用于评测 / MCP 等非 SSE 路径；在线聊天仍走 ChatService + LangChain stream_generate，
 以保留逐 token 推送与既有引用 prompt 契约。
@@ -12,7 +12,7 @@ from llama_index.core.base.response.schema import Response
 from llama_index.core.prompts import PromptTemplate
 from llama_index.core.response_synthesizers import ResponseMode, get_response_synthesizer
 from llama_index.core.schema import NodeWithScore, TextNode
-from llama_index.llms.openai import OpenAI
+from llama_index.llms.dashscope import DashScope
 
 from app.core.config import settings
 from app.core.exceptions import ConfigurationError
@@ -45,13 +45,12 @@ _TEXT_QA_TEMPLATE = PromptTemplate(
 
 
 @lru_cache(maxsize=1)
-def get_llama_chat_llm() -> OpenAI:
+def get_llama_chat_llm() -> DashScope:
     if not settings.chat_api_key:
         raise ConfigurationError("Chat API key 未配置,请在 .env 设置 CHAT_API_KEY")
-    return OpenAI(
-        model=settings.chat_model,
+    return DashScope(
+        model_name=settings.chat_model,
         api_key=settings.chat_api_key,
-        api_base=settings.chat_base_url,
         temperature=0.0,
     )
 
