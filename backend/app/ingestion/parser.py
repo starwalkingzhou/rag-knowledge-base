@@ -1,12 +1,16 @@
+"""文档解析：Docling → 轻量 IngestChunk（供 LlamaIndex 切分）。"""
+
+from __future__ import annotations
+
 import asyncio
 import io
 
 from docling.datamodel.base_models import DocumentStream
 from docling.document_converter import DocumentConverter
-from langchain_core.documents import Document
 
 from app.core.exceptions import AppException
 from app.core.logging import get_logger
+from app.ingestion.types import IngestChunk
 
 logger = get_logger(__name__)
 
@@ -34,8 +38,8 @@ def _convert_sync(filename: str, content: bytes) -> str:
     return result.document.export_to_markdown()
 
 
-async def parse(filename: str, content: bytes) -> list[Document]:
-    """解析并转成 LangChain Document 列表。"""
+async def parse(filename: str, content: bytes) -> list[IngestChunk]:
+    """解析并转成 IngestChunk 列表。"""
     try:
         markdown = await asyncio.to_thread(_convert_sync, filename, content)
     except Exception as exc:
@@ -46,7 +50,7 @@ async def parse(filename: str, content: bytes) -> list[Document]:
         raise DocumentParseError("解析结果为空,文档可能损坏或不受支持")
 
     return [
-        Document(
+        IngestChunk(
             page_content=markdown,
             metadata={"source": filename},
         )

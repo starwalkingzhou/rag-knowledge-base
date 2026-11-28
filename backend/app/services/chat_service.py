@@ -16,6 +16,7 @@ from app.db.repositories.conversation_repo import ConversationRepository
 from app.db.session import AsyncSessionLocal
 from app.ingestion import embedder
 from app.llm.answer_verifier import VerifyResult, get_answer_verifier
+from app.llm.llama_synthesizer import synthesize_answer
 from app.llm.prompts import REFUSAL_ANSWER
 from app.retrieval.vector_retriever import RetrievedChunk
 from app.services.permission_service import (
@@ -203,16 +204,13 @@ class ChatService:
             if state.get("refused"):
                 answer = state["answer"]
             else:
-                # stream_generate 是 AsyncIterator[str]，评测里直接拼成整段；
-                # 首个 token yield 时记录耗时，作为「首 token 延迟」指标
-                parts: list[str] = []
-                async for delta in stream_generate(state):
-                    if first_token_latency_ms is None:
-                        first_token_latency_ms = int(
-                            (time.perf_counter() - started_at) * 1000
-                        )
-                    parts.append(delta)
-                answer = "".join(parts)
+                # 评测非流式：走 LlamaIndex synthesizer（与在线 SSE 的 stream_generate 分离）
+                answer = await synthesize_answer(
+                    question, list(state.get("retrieved_chunks", []))
+                )
+                first_token_latency_ms = int(
+                    (time.perf_counter() - started_at) * 1000
+                )
                 state["answer"] = answer
 
                 if settings.verify_answer_enabled:
@@ -294,10 +292,10 @@ class ChatService:
         if state.get("refused"):
             answer = state["answer"]
         else:
-            parts: list[str] = []
-            async for delta in stream_generate(state):
-                parts.append(delta)
-            answer = "".join(parts)
+            # MCP 非流式：LlamaIndex synthesizer；在线 SSE 仍用 stream_generate
+            answer = await synthesize_answer(
+                question, list(state.get("retrieved_chunks", []))
+            )
             state["answer"] = answer
 
             if settings.verify_answer_enabled:

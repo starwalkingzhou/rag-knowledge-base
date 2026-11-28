@@ -9,8 +9,6 @@ from __future__ import annotations
 import asyncio
 from uuid import UUID
 
-from langchain_core.documents import Document as LangChainDocument
-
 from app.core.config import settings
 from app.core.logging import get_logger
 from app.db.models import DocumentChunk, DocumentStatus, IngestionTaskType
@@ -19,6 +17,7 @@ from app.db.repositories.document_repo import DocumentRepository
 from app.db.repositories.ingestion_task_repo import IngestionTaskRepository
 from app.db.session import AsyncSessionLocal, engine
 from app.ingestion import embedder, parser, splitter
+from app.ingestion.types import IngestChunk
 from app.storage.file_service import get_file_service
 
 logger = get_logger(__name__)
@@ -87,7 +86,7 @@ async def _embed_with_progress(
 ) -> list[list[float]]:
     """按 EMBEDDING_BATCH_SIZE 手动分批。
 
-    LangChain OpenAIEmbeddings.aembed_documents 内部也有分批，但回调粒度
+    LlamaIndex Embeddings.aembed_documents 内部也有分批，但回调粒度
     藏在 SDK 里；这里手动分批，才能在每批结束后立刻写 progress_done。
     """
     if not texts:
@@ -104,7 +103,7 @@ async def _embed_with_progress(
 
 
 def _make_chunk(
-    document_id: UUID, chunk: LangChainDocument, embedding: list[float]
+    document_id: UUID, chunk: IngestChunk, embedding: list[float]
 ) -> DocumentChunk:
     return DocumentChunk(
         document_id=document_id,
@@ -235,7 +234,7 @@ async def _run_reindex(document_id: UUID, task_id: UUID) -> None:
         await _mark_task_failed(task_id, message)
 
 
-def _has_duplicate_hash(chunks: list[LangChainDocument]) -> bool:
+def _has_duplicate_hash(chunks: list[IngestChunk]) -> bool:
     seen: set[str] = set()
     for c in chunks:
         h = c.metadata["chunk_hash"]
@@ -249,7 +248,7 @@ async def _run_incremental(
     document_id: UUID,
     task_id: UUID,
     old_chunks: list[DocumentChunk],
-    new_chunks: list[LangChainDocument],
+    new_chunks: list[IngestChunk],
 ) -> None:
     """按 chunk_hash 分类处理：
 
@@ -262,8 +261,8 @@ async def _run_incremental(
 
     to_delete_ids = [c.id for c in old_chunks if c.chunk_hash not in new_hashes]
 
-    to_insert: list[LangChainDocument] = []
-    to_update: list[tuple[DocumentChunk, LangChainDocument]] = []
+    to_insert: list[IngestChunk] = []
+    to_update: list[tuple[DocumentChunk, IngestChunk]] = []
     for nc in new_chunks:
         h = nc.metadata["chunk_hash"]
         if h not in old_by_hash:
@@ -297,7 +296,7 @@ async def _run_incremental(
 
 
 async def _run_full_rebuild(
-    document_id: UUID, task_id: UUID, new_chunks: list[LangChainDocument]
+    document_id: UUID, task_id: UUID, new_chunks: list[IngestChunk]
 ) -> None:
     """hash 冲突场景的兜底：清空旧 chunks，全量 embedding 后写入。"""
     await _set_task_total(task_id, len(new_chunks))

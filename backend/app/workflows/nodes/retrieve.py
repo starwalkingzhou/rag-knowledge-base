@@ -1,39 +1,32 @@
 """retrieve:执行混合检索(向量 + 关键词 + RRF)。
 
+经 LlamaIndex BaseRetriever 外观调用自研 HybridRetriever；
 multi_query 路径下需要多路召回+去重;其他路径走单路。
 拒答判定已上移到 judge_context / refuse 节点。
 """
 from app.core.config import settings
-from app.retrieval.hybrid_retriever import HybridRetriever
+from app.retrieval.llama_hybrid_retriever import LlamaHybridRetriever
 from app.retrieval.vector_retriever import RetrievedChunk
 from app.workflows.rag_state import RAGState
 
 
 async def retrieve(state: RAGState) -> RAGState:
-    retriever = HybridRetriever()
     recall_top_k = settings.retrieval_recall_top_k
     permissions = state.get("permissions")
+    retriever = LlamaHybridRetriever(
+        recall_top_k=recall_top_k,
+        final_top_k=recall_top_k,
+        permission_tags=permissions,
+    )
 
     if state.get("route") == "multi_query" and state.get("multi_queries"):
         # 各子查询独立走 hybrid 检索,再合并;不做嵌套 RRF
         bundles: list[list[RetrievedChunk]] = []
         for sub_query in state["multi_queries"] or []:
-            bundles.append(
-                await retriever.search(
-                    sub_query,
-                    recall_top_k=recall_top_k,
-                    final_top_k=recall_top_k,
-                    permission_tags=permissions,
-                )
-            )
+            bundles.append(await retriever.search_chunks(sub_query))
         chunks = _merge_chunks(bundles, top_k=recall_top_k)
     else:
-        chunks = await retriever.search(
-            state["query"],
-            recall_top_k=recall_top_k,
-            final_top_k=recall_top_k,
-            permission_tags=permissions,
-        )
+        chunks = await retriever.search_chunks(state["query"])
 
     return {"retrieved_chunks": chunks}
 
