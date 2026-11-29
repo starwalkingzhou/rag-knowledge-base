@@ -16,7 +16,6 @@ from app.db.repositories.conversation_repo import ConversationRepository
 from app.db.session import AsyncSessionLocal
 from app.ingestion import embedder
 from app.llm.answer_verifier import VerifyResult, get_answer_verifier
-from app.llm.llama_synthesizer import synthesize_answer
 from app.llm.prompts import REFUSAL_ANSWER
 from app.retrieval.vector_retriever import RetrievedChunk
 from app.services.permission_service import (
@@ -204,13 +203,15 @@ class ChatService:
             if state.get("refused"):
                 answer = state["answer"]
             else:
-                # 评测非流式：走 LlamaIndex synthesizer（与在线 SSE 的 stream_generate 分离）
-                answer = await synthesize_answer(
-                    question, list(state.get("retrieved_chunks", []))
-                )
-                first_token_latency_ms = int(
-                    (time.perf_counter() - started_at) * 1000
-                )
+                # 与网页同一套 stream_generate，仅在此拼成整段；首 delta 记 TTFT
+                parts: list[str] = []
+                async for delta in stream_generate(state):
+                    if first_token_latency_ms is None:
+                        first_token_latency_ms = int(
+                            (time.perf_counter() - started_at) * 1000
+                        )
+                    parts.append(delta)
+                answer = "".join(parts)
                 state["answer"] = answer
 
                 if settings.verify_answer_enabled:
@@ -292,10 +293,11 @@ class ChatService:
         if state.get("refused"):
             answer = state["answer"]
         else:
-            # MCP 非流式：LlamaIndex synthesizer；在线 SSE 仍用 stream_generate
-            answer = await synthesize_answer(
-                question, list(state.get("retrieved_chunks", []))
-            )
+            # 与网页同一套生成，仅聚合为非流式整段
+            parts: list[str] = []
+            async for delta in stream_generate(state):
+                parts.append(delta)
+            answer = "".join(parts)
             state["answer"] = answer
 
             if settings.verify_answer_enabled:

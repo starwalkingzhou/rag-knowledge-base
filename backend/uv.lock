@@ -276,7 +276,6 @@ dependencies = [
     { name = "langsmith" },
     { name = "llama-index-core" },
     { name = "llama-index-embeddings-dashscope" },
-    { name = "llama-index-llms-dashscope" },
     { name = "mcp" },
     { name = "pgvector" },
     { name = "pydantic-settings" },
@@ -309,7 +308,6 @@ requires-dist = [
     { name = "langsmith", specifier = ">=0.8.3" },
     { name = "llama-index-core", specifier = ">=0.14.26" },
     { name = "llama-index-embeddings-dashscope", specifier = ">=0.7.0" },
-    { name = "llama-index-llms-dashscope", specifier = ">=0.8.0" },
     { name = "mcp", specifier = ">=1.9,<2" },
     { name = "pgvector", specifier = ">=0.5.0" },
     { name = "pydantic-settings", specifier = ">=2.14.2" },
@@ -1918,19 +1916,6 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/70/ac/ffc116bac024cb0a54b4d28ca9b421e9a08f408c1fcc0039a36de2c0c97b/llama_index_instrumentation-0.6.0.tar.gz", hash = "sha256:b185c4e28a7f32899c27649cc2e2d7d54267fa2ff0cd43cbe2b5212bae98fe3a", size = 56517, upload-time = "2026-08-29T15:33:16.861Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/02/b5/332eb32835360125fa1c90a4b81c58831c48dded5b8426d44e9acd4bf328/llama_index_instrumentation-0.6.0-py3-none-any.whl", hash = "sha256:9588618b271e6c74e58dc81542ea022547c427f036e7cacb655865c4982610bb", size = 16445, upload-time = "2026-08-29T15:33:15.766Z" },
-]
-
-[[package]]
-name = "llama-index-llms-dashscope"
-version = "0.8.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "dashscope" },
-    { name = "llama-index-core" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/7b/0a/69fe228ec930dd83699bd24cfa53e74cddce4601e195e694529a9e66753a/llama_index_llms_dashscope-0.8.0.tar.gz", hash = "sha256:395c7c83f730e569bd1911a5a8a1a1b8d738aae0fb6c17f05a91fc1dc4efe5b3", size = 8111, upload-time = "2026-11-14T02:12:08.619Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/15/17/8dd7b8f87601a99a451d1a91cc4702890d2392177c41f4901bd3c63181ca/llama_index_llms_dashscope-0.8.0-py3-none-any.whl", hash = "sha256:ae8fd04fb968426c81e67e087e9d28bd6d20341b24757ca0144c2f2d738509b3", size = 8312, upload-time = "2026-11-14T02:12:07.732Z" },
 ]
 
 [[package]]
